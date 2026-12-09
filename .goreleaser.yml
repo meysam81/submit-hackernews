@@ -27,13 +27,28 @@ builds:
       - "-X main.commit={{.Commit}}"
       - "-X main.date={{.Date}}"
       - "-X main.builtBy=goreleaser"
+    # Every OS and architecture the code compiles for; goreleaser drops the
+    # pairs Go has no port for (darwin/386, windows/riscv64, ...).
     goos:
       - linux
       - darwin
       - windows
+      - freebsd
+      - openbsd
+      - netbsd
     goarch:
       - amd64
       - arm64
+      - "386"
+      - arm
+      - riscv64
+      - ppc64le
+      - s390x
+      - loong64
+    goarm:
+      - "6"
+      - "7"
+    mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
   - id: default
@@ -43,7 +58,14 @@ archives:
       - formats:
           - zip
         goos: windows
-    name_template: "{{ .ProjectName }}_{{ tolower .Os }}_{{ .Arch }}"
+    name_template: >-
+      {{ .ProjectName }}_{{ tolower .Os }}_{{ .Arch }}
+      {{- if .Arm }}v{{ .Arm }}{{ end }}
+
+# Source tarball, so the source SBOM below has something to describe.
+source:
+  enabled: true
+  name_template: "{{ .ProjectName }}_{{ .Version }}_source"
 
 dist: .goreleaser-dist
 
@@ -96,6 +118,33 @@ checksum:
   algorithm: sha256
   name_template: checksums.txt
 
+# SBOMs (SPDX, via syft) for every archive and for the source tarball.
+sboms:
+  - id: archive
+    artifacts: archive
+  - id: source
+    artifacts: source
+
+# Keyless cosign signature over checksums.txt, which covers every archive and
+# SBOM. The bundle holds the signature, the Fulcio certificate and the
+# transparency log entry:
+#
+#   cosign verify-blob --bundle checksums.txt.sigstore.json \
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+#     --certificate-identity-regexp '^https://github.com/meysam81/submit-hackernews/' \
+#     checksums.txt
+signs:
+  - id: checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --yes
+      - --bundle=${signature}
+      - ${artifact}
+    output: true
+
 changelog:
   sort: asc
   filters:
@@ -103,3 +152,39 @@ changelog:
       - "^docs:"
       - "^test:"
       - "^ci:"
+
+homebrew_casks:
+  - name: submit-hackernews
+    repository:
+      owner: meysam81
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/meysam81/submit-hackernews
+    description: Submit a link to Hacker News from the CLI, a GitHub Action or a container. Logs in with your account and fills in the submit form.
+    license: Apache-2.0
+    # Homebrew quarantines unsigned binaries on macOS; without this the first
+    # run is blocked by Gatekeeper.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/submit-hackernews"]
+          end
+    caveats: |
+      Documentation:
+        https://github.com/meysam81/submit-hackernews
+
+# Binary package for Nix, same model as the brew tap: goreleaser renders
+# pkgs/submit-hackernews/default.nix (fetchurl of the release archives) into
+# meysam81/nur: `nix run github:meysam81/nur#submit-hackernews`. Needs nix-hash
+# on PATH (install-nix-action in ci.yml).
+nix:
+  - name: submit-hackernews
+    repository:
+      owner: meysam81
+      name: nur
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/meysam81/submit-hackernews
+    description: Submit a link to Hacker News from the CLI, a GitHub Action or a container. Logs in with your account and fills in the submit form.
+    license: asl20
+    commit_msg_template: Nix package update for {{ .ProjectName }} version {{ .Tag }}
