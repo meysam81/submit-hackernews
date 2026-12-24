@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/meysam81/submit-hackernews/compare/v1.1.1...v1.1.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps-security:** update module golang.org/x/net to v0.64.0 [security] ([#85](https://github.com/meysam81/submit-hackernews/issues/85)) ([6dd89ae](https://github.com/meysam81/submit-hackernews/commit/6dd89ae8fafc5ca45020914eedbb48033e7ab9c8))
+
 ## [1.1.1](https://github.com/meysam81/submit-hackernews/compare/v1.1.0...v1.1.1) (2026-11-23)
 
 
