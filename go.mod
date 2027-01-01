@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/rs/zerolog v1.35.1
-	github.com/urfave/cli/v3 v3.14.0
+	github.com/urfave/cli/v3 v3.16.0
 	golang.org/x/net v0.64.0
 )
 
